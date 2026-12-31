@@ -302,6 +302,8 @@ curl -H "Authorization: Bearer <your-jwt-token>" -X DELETE http://localhost:8080
 
 Categories can optionally define a JSON Schema. When a category has a schema, every data entry created or updated under that category is validated against it before being saved.
 
+External schema references are not fetched over the network. Use local references within the schema instead.
+
 ### Defining a JSON Schema on a Category
 
 Pass a `schema` field when creating a category via `POST /api/v1/categories`. It must be a valid [JSON Schema](https://json-schema.org/) document (Draft 2020-12):
@@ -814,7 +816,7 @@ The container includes a startup script with several options:
 
 ## Technical Details
 
-- **Framework**: Spring Boot 3.1.5
+- **Framework**: Spring Boot 4.2.1
 - **Database**: H2 (in-memory)
 - **Security**: Spring Security with HTTP Basic Authentication
 - **ORM**: Hibernate/JPA

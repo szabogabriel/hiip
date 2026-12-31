@@ -1,8 +1,9 @@
 package com.hiip.datastorage.entity;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
 
@@ -12,7 +13,7 @@ import jakarta.persistence.Converter;
 @Converter
 public class JsonNodeConverter implements AttributeConverter<JsonNode, String> {
     
-    private static final ObjectMapper objectMapper = new ObjectMapper();
+    private static final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Override
     public String convertToDatabaseColumn(JsonNode jsonNode) {
@@ -21,7 +22,7 @@ public class JsonNodeConverter implements AttributeConverter<JsonNode, String> {
         }
         try {
             return objectMapper.writeValueAsString(jsonNode);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("Failed to convert JsonNode to JSON string", e);
         }
     }
@@ -33,7 +34,7 @@ public class JsonNodeConverter implements AttributeConverter<JsonNode, String> {
         }
         try {
             return objectMapper.readTree(jsonString);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("Failed to convert JSON string to JsonNode", e);
         }
     }

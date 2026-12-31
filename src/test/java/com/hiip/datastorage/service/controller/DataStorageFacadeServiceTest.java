@@ -15,7 +15,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.hiip.datastorage.dto.DataStorageResponse;
 import com.hiip.datastorage.entity.Category;
 import com.hiip.datastorage.entity.DataStorage;
@@ -38,7 +39,7 @@ class DataStorageFacadeServiceTest {
     @InjectMocks
     private DataStorageFacadeService dataStorageFacadeService;
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Test
     void searchByQuickSearch_blankCategory_throwsWithoutLookup() {
