@@ -1,0 +1,17 @@
+# Source control and local state
+.git
+.gitignore
+.hiip
+
+# Build artifacts and IDE files
+.idea
+.vscode
+*.iml
+node_modules
+target
+
+# Environment and secrets
+.env
+.env.*
+*.pem
+*.key

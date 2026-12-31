@@ -470,13 +470,21 @@ The application can be configured via `application.properties` or environment va
 
 ### JWT Configuration
 - `HIIP_JWT_SECRET` - Unique random JWT signing secret (**required**, at least 64 UTF-8 bytes)
-- `HIIP_JWT_EXPIRATION` - JWT token expiration time in milliseconds (default: `86400000` - 24 hours)
-- `HIIP_JWT_REFRESH_EXPIRATION` - Refresh token expiration time in milliseconds (default: `604800000` - 7 days)
+- `HIIP_JWT_EXPIRATION` - Access-token expiration time in milliseconds (default: `1800000` - 30 minutes)
+- `HIIP_JWT_REFRESH_EXPIRATION` - Refresh-token expiration time in milliseconds (default: `604800000` - 7 days)
 
 ### Security Configuration
 - `HIIP_MAX_FAILED_ATTEMPTS` - Maximum failed login attempts before account lockout (default: `5`)
 - `HIIP_LOCKOUT_DURATION_MINUTES` - Account lockout duration in minutes (default: `30`)
 - `HIIP_PASSWORD_HISTORY_COUNT` - Number of previous passwords to remember (default: `5`)
+
+### Authentication Rate Limiting
+- `HIIP_AUTH_RATE_LIMIT_ENABLED` - Enable authentication endpoint rate limiting (default: `true`)
+- `HIIP_AUTH_RATE_LIMIT_ATTEMPTS` - Requests allowed per client and endpoint within the window (default: `10`)
+- `HIIP_AUTH_RATE_LIMIT_WINDOW_MS` - Authentication rate-limit window in milliseconds (default: `60000`)
+
+### CORS Configuration
+- `HIIP_CORS_ALLOWED_ORIGINS` - Comma-separated explicit frontend origins (default includes local development origins)
 
 ### JWT Secret Generation
 
@@ -683,7 +691,6 @@ sudo journalctl -u hiip -f
 # Supply HIIP_ADMIN_USERNAME, HIIP_ADMIN_PASSWORD, and HIIP_ADMIN_EMAIL securely
 export HIIP_ADMIN_RESET_ON_STARTUP=false
 export HIIP_JWT_SECRET="your-generated-secret-from-script"
-export HIIP_JWT_EXPIRATION=3600000
 
 # Start application
 java -jar target/data-storage-1.0.0.jar
@@ -696,11 +703,11 @@ A `Containerfile` is provided for containerized deployment using Podman or Docke
 ### Building the Container Image
 
 ```bash
-# Build the application first
-mvn clean package
+# Build the application and container image in one step
+podman build --format docker -f Containerfile -t hiip .
 
-# Build the container image
-podman build -t hiip .
+# Docker equivalent
+docker build -f Containerfile -t hiip .
 ```
 
 ### Running with Podman/Docker
