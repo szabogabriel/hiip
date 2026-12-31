@@ -1,5 +1,7 @@
 package com.hiip.datastorage.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonCreator;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -12,6 +14,7 @@ public class CategoryRequest {
     private boolean isGlobal = false;
     private JsonNode schema;
 
+    @JsonCreator
     public CategoryRequest() {
     }
 
@@ -50,6 +53,7 @@ public class CategoryRequest {
         return isGlobal;
     }
 
+    @JsonAlias("isGlobal")
     public void setGlobal(boolean global) {
         isGlobal = global;
     }

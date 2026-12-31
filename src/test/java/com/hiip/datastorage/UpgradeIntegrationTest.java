@@ -14,6 +14,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.hiip.datastorage.entity.User;
+import com.hiip.datastorage.dto.CategoryRequest;
 import com.hiip.datastorage.repository.UserRepository;
 
 import tools.jackson.databind.JsonNode;
@@ -90,5 +91,24 @@ class UpgradeIntegrationTest {
         HttpResponse<String> loaded = request("GET", "/api/v1/data/" + created.path("id").asText(), null, token);
         assertThat(loaded.statusCode()).isEqualTo(200);
         assertThat(mapper.readTree(loaded.body()).path("content")).isEqualTo(created.path("content"));
+
+        assertThat(mapper.readValue("{\"name\":\"test\"}", CategoryRequest.class).isGlobal()).isFalse();
+        assertThat(mapper.readValue("{\"name\":\"test\",\"isGlobal\":true}", CategoryRequest.class).isGlobal()).isTrue();
+        HttpResponse<String> category = request("POST", "/api/v1/categories",
+            "{\"name\":\"upgrade-orders\",\"path\":\"upgrade-orders\",\"schema\":{" +
+            "\"type\":\"object\",\"required\":[\"status\"],\"x-quick-search\":[{" +
+            "\"path\":\"$.status\",\"label\":\"status\"}]}}", token);
+        assertThat(category.statusCode()).as(category.body()).isEqualTo(201);
+        assertThat(request("POST", "/api/v1/data",
+            "{\"category\":\"upgrade-orders\",\"content\":{\"other\":1}}", token).statusCode())
+            .isEqualTo(400);
+        assertThat(request("POST", "/api/v1/data",
+            "{\"category\":\"upgrade-orders\",\"content\":{\"status\":\"shipped\"}}", token).statusCode())
+            .isEqualTo(201);
+        HttpResponse<String> search = request("GET",
+            "/api/v1/data/accessible/quick-search?category=upgrade-orders&filter=status%20EQUALS%20%22shipped%22",
+            null, token);
+        assertThat(search.statusCode()).isEqualTo(200);
+        assertThat(mapper.readTree(search.body()).size()).isEqualTo(1);
     }
 }
