@@ -5,10 +5,15 @@ import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
+import jakarta.annotation.PostConstruct;
 
 import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.Map;
 import java.util.function.Function;
 
@@ -24,8 +29,24 @@ public class JwtUtil {
     @Value("${hiip.jwt.refresh-expiration}")
     private Long refreshExpiration;
 
+    @PostConstruct
+    void validateSigningSecret() {
+        if (secret == null || secret.isBlank() || secret.getBytes(StandardCharsets.UTF_8).length < 64) {
+            throw new IllegalStateException("HIIP_JWT_SECRET must contain at least 64 UTF-8 bytes; generate a unique random secret");
+        }
+        try {
+            String fingerprint = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(secret.getBytes(StandardCharsets.UTF_8)));
+            if (fingerprint.equals("4c82c39cbcb336128c5d234c1654b084dace63df28b40240ba0e5e4fe42a62c6")) {
+                throw new IllegalStateException("The former published JWT secret is unsafe; generate a new secret");
+            }
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("Unable to validate JWT secret", e);
+        }
+    }
+
     private SecretKey getSigningKey() {
-        return Keys.hmacShaKeyFor(secret.getBytes());
+        return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 
     public String extractUsername(String token) {

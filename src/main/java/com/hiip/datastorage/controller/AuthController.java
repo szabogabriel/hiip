@@ -6,17 +6,13 @@ import jakarta.servlet.http.HttpServletRequest;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.hiip.datastorage.dto.JwtResponse;
 import com.hiip.datastorage.dto.LoginRequest;
-import com.hiip.datastorage.dto.PasswordResetConfirmRequest;
-import com.hiip.datastorage.dto.PasswordResetRequest;
 import com.hiip.datastorage.dto.RefreshTokenRequest;
 import com.hiip.datastorage.service.controller.AuthFacadeService;
 
@@ -102,56 +98,4 @@ public class AuthController {
         return ResponseEntity.ok(result.get("message"));
     }
 
-    @PostMapping("/password-reset/request")
-    @Operation(
-        summary = "Request password reset",
-        description = "Request a password reset token for a user"
-    )
-    @ApiResponse(responseCode = "200", description = "Password reset request processed")
-    public ResponseEntity<?> requestPasswordReset(@RequestBody PasswordResetRequest request) {
-        Map<String, Object> result = authFacadeService.requestPasswordReset(request.getUsernameOrEmail());
-        return ResponseEntity.ok(Map.of("message", result.get("message")));
-    }
-
-    @PostMapping("/password-reset/confirm")
-    @Operation(
-        summary = "Confirm password reset",
-        description = "Reset password using a valid reset token"
-    )
-    @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Password reset successful"),
-        @ApiResponse(responseCode = "400", description = "Invalid or expired token")
-    })
-    public ResponseEntity<?> confirmPasswordReset(@RequestBody PasswordResetConfirmRequest request) {
-        Map<String, Object> result = authFacadeService.confirmPasswordReset(
-                request.getToken(), 
-                request.getNewPassword()
-        );
-        
-        int httpStatus = (int) result.get("httpStatus");
-        
-        if ("SUCCESS".equals(result.get("status"))) {
-            return ResponseEntity.ok(Map.of("message", result.get("message")));
-        }
-        
-        return ResponseEntity.status(httpStatus).body(Map.of("error", result.get("error")));
-    }
-
-    @GetMapping("/password-reset/validate")
-    @Operation(
-        summary = "Validate password reset token",
-        description = "Check if a password reset token is valid"
-    )
-    @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Token validation result"),
-        @ApiResponse(responseCode = "400", description = "Invalid or expired token")
-    })
-    public ResponseEntity<?> validatePasswordResetToken(@RequestParam String token) {
-        Map<String, Object> result = authFacadeService.validatePasswordResetToken(token);
-        
-        int httpStatus = (int) result.get("httpStatus");
-        result.remove("httpStatus");
-        
-        return ResponseEntity.status(httpStatus).body(result);
-    }
 }

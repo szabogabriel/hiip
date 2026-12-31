@@ -22,8 +22,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "hiip.admin.username=upgrade-test-admin",
-        "hiip.admin.password=upgrade-test-password",
+        "hiip.admin.password=T3st!Admin-Secret-77",
         "hiip.admin.email=upgrade-test@example.invalid",
+        "hiip.jwt.secret=test-only-signing-key-0123456789-abcdefghijklmnopqrstuvwxyz-0123456789",
         "spring.h2.console.enabled=true",
         "spring.jpa.hibernate.ddl-auto=create-drop"
 })
@@ -58,17 +59,23 @@ class UpgradeIntegrationTest {
     @Test
     void applicationPreservesSecurityJsonPersistenceAndApiDocumentation() throws Exception {
         assertThat(request("GET", "/actuator/health", null, null).statusCode()).isEqualTo(200);
+        assertThat(request("GET", "/ui/index.html", null, null).statusCode()).isEqualTo(200);
+        assertThat(request("GET", "/ui/app.js", null, null).statusCode()).isEqualTo(200);
         assertThat(request("GET", "/api/v1/data", null, null).statusCode()).isEqualTo(401);
         assertThat(request("GET", "/api/v1/data/1", null, null).statusCode()).isEqualTo(401);
         assertThat(request("GET", "/api/v1/users", null, null).statusCode()).isEqualTo(401);
+        assertThat(request("GET", "/api/v1/categories", null, null).statusCode()).isEqualTo(401);
+        assertThat(request("GET", "/api/v1/categories/1/shares", null, null).statusCode()).isEqualTo(401);
+        assertThat(request("GET", "/api/v1/unknown", null, null).statusCode()).isEqualTo(401);
         HttpResponse<String> docs = request("GET", "/v3/api-docs", null, null);
         assertThat(docs.statusCode()).isEqualTo(200);
         assertThat(mapper.readTree(docs.body()).path("paths").has("/api/v1/data")).isTrue();
         assertThat(request("GET", "/swagger-ui.html", null, null).statusCode()).isBetween(200, 399);
-        assertThat(request("GET", "/h2-console/", null, null).statusCode()).isEqualTo(200);
+        assertThat(request("GET", "/h2-console/", null, null).statusCode()).isEqualTo(401);
+        assertThat(request("POST", "/api/v1/auth/password-reset/request", "{}", null).statusCode()).isEqualTo(401);
 
         HttpResponse<String> login = request("POST", "/api/v1/auth/login",
-                "{\"username\":\"upgrade-test-admin\",\"password\":\"upgrade-test-password\"}", null);
+                "{\"username\":\"upgrade-test-admin\",\"password\":\"T3st!Admin-Secret-77\"}", null);
         assertThat(login.statusCode()).isEqualTo(200);
         String token = mapper.readTree(login.body()).path("accessToken").asText();
         assertThat(token).isNotBlank();
@@ -82,6 +89,12 @@ class UpgradeIntegrationTest {
         String userToken = mapper.readTree(userLogin.body()).path("accessToken").asText();
         assertThat(request("GET", "/api/v1/users", null, userToken).statusCode()).isEqualTo(403);
         assertThat(request("GET", "/api/v1/data", null, userToken).statusCode()).isEqualTo(200);
+        assertThat(request("GET", "/api/v1/categories", null, userToken).statusCode()).isEqualTo(200);
+        assertThat(request("GET", "/api/v1/unknown", null, userToken).statusCode()).isEqualTo(403);
+        assertThat(request("POST", "/api/v1/auth/password-reset/request", "{}", userToken).statusCode()).isEqualTo(403);
+        assertThat(request("POST", "/api/v1/auth/password-reset/confirm", "{}", token).statusCode()).isEqualTo(403);
+        assertThat(request("GET", "/api/v1/auth/password-reset/validate?token=x", null, token).statusCode()).isEqualTo(403);
+        assertThat(request("GET", "/h2-console/", null, token).statusCode()).isEqualTo(403);
 
         HttpResponse<String> create = request("POST", "/api/v1/data",
                 "{\"content\":{\"name\":\"example\",\"nested\":{\"count\":3},\"active\":true},\"tags\":[\"upgrade\"]}", token);

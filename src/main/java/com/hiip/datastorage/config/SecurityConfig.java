@@ -19,6 +19,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.web.cors.CorsConfigurationSource;
+import jakarta.servlet.DispatcherType;
 
 @Configuration
 @EnableWebSecurity
@@ -42,16 +43,22 @@ public class SecurityConfig {
             .cors(cors -> cors.configurationSource(corsConfigurationSource))
             .csrf(csrf -> csrf.disable())
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers(PathPatternRequestMatcher.withDefaults().matcher("/h2-console/**")).permitAll()
-                .requestMatchers(PathPatternRequestMatcher.withDefaults().matcher("/api/v1/auth/**")).permitAll()
+                .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                .requestMatchers(PathPatternRequestMatcher.withDefaults().matcher("/api/v1/auth/login")).permitAll()
+                .requestMatchers(PathPatternRequestMatcher.withDefaults().matcher("/api/v1/auth/refresh")).permitAll()
+                .requestMatchers(PathPatternRequestMatcher.withDefaults().matcher("/api/v1/auth/logout")).authenticated()
                 .requestMatchers(PathPatternRequestMatcher.withDefaults().matcher("/actuator/health")).permitAll()
                 .requestMatchers(PathPatternRequestMatcher.withDefaults().matcher("/actuator/info")).permitAll()
                 .requestMatchers(PathPatternRequestMatcher.withDefaults().matcher("/swagger-ui/**")).permitAll()
                 .requestMatchers(PathPatternRequestMatcher.withDefaults().matcher("/v3/api-docs/**")).permitAll()
                 .requestMatchers(PathPatternRequestMatcher.withDefaults().matcher("/swagger-ui.html")).permitAll()
+                .requestMatchers(PathPatternRequestMatcher.withDefaults().matcher("/")).permitAll()
+                .requestMatchers(PathPatternRequestMatcher.withDefaults().matcher("/ui")).permitAll()
+                .requestMatchers(PathPatternRequestMatcher.withDefaults().matcher("/ui/**")).permitAll()
                 .requestMatchers(PathPatternRequestMatcher.withDefaults().matcher("/api/v1/users/**")).hasRole(UserRole.ADMIN.getRoleName())
                 .requestMatchers(PathPatternRequestMatcher.withDefaults().matcher("/api/v1/data/**")).authenticated()
-                .anyRequest().permitAll()
+                .requestMatchers(PathPatternRequestMatcher.withDefaults().matcher("/api/v1/categories/**")).authenticated()
+                .anyRequest().denyAll()
             )
             .exceptionHandling(ex -> ex.authenticationEntryPoint(jwtAuthenticationEntryPoint))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

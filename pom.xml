@@ -51,12 +51,6 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- Boot 4 modularizes the optional H2 console auto-configuration. -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-h2console</artifactId>
-        </dependency>
-
         <!-- PostgreSQL (Recommended for production) -->
         <dependency>
             <groupId>org.postgresql</groupId>

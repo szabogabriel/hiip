@@ -21,7 +21,7 @@ Hiip is a Spring Boot application that provides a REST API for storing data with
 - **Password Strength Validation**: Enforces strong passwords with configurable rules
 - **Password History**: Prevents password reuse (tracks last 5 passwords by default)
 - **Account Lockout**: Automatic account lockout after failed login attempts
-- **Password Reset**: Secure token-based password reset workflow
+- **Password Reset**: Disabled until secure delivery is implemented
 - **Brute Force Protection**: Configurable failed attempt limits and lockout duration
 
 ## Getting Started
@@ -30,6 +30,15 @@ Hiip is a Spring Boot application that provides a REST API for storing data with
 
 - Java 17 or higher
 - Maven 3.6+
+- OpenSSL (for the root launcher’s JWT secret generation)
+
+### Quick start from the project root
+
+Run `./start.sh`. The launcher builds the application, creates a private persistent JWT signing secret in `.hiip/jwt-secret`, and prompts for administrator credentials on the first local startup. The password must satisfy the policy below and be 16–72 UTF-8 bytes. Credentials entered at the prompt are not stored by the launcher. Local data is stored in `.hiip/data/` and survives restarts; stop the server with Ctrl+C.
+
+Configure the launcher using environment variables or a root `.env` file. `.env` is sourced as a **trusted Bash file**, overrides already-exported variables, and must use Bash quoting for values containing spaces or shell-special characters. Both `.env` and `.hiip/` are ignored by Git; restrict access to any file containing credentials. Copy `.env.example` only after reviewing its settings: it selects an in-memory database, which is erased on shutdown. With an existing external database, administrator credentials may be omitted if an administrator already exists; use `./start.sh --init-admin` to prompt when provisioning one. To reset an existing administrator, explicitly set `HIIP_ADMIN_RESET_ON_STARTUP=true` and supply the existing username and a new password; unset the flag afterward.
+
+For unattended startup with a new database, set `HIIP_ADMIN_USERNAME`, `HIIP_ADMIN_PASSWORD`, and `HIIP_ADMIN_EMAIL` securely in the environment. The launcher fails instead of prompting when no terminal is available. If `HIIP_JWT_SECRET` is set, it is used instead of the generated file. Back up the key and database securely, and configure the same signing key across instances; generating or replacing a key invalidates existing tokens. The launcher does not infer a key from an existing external database. Pass Spring Boot arguments after `--`, for example `./start.sh -- --server.port=9090`. Build tests are skipped for startup; run `mvn test` separately.
 
 ### Building the Application
 
@@ -39,22 +48,19 @@ mvn clean package
 
 ### Running the Application
 
+Before the first startup, provide a unique randomly generated JWT secret and administrator credentials privately. The admin password must meet the password policy, contain at least 16 characters, and fit in 72 UTF-8 bytes. `HIIP_ADMIN_EMAIL` is required for initial provisioning. Never commit these values or reuse the previously published JWT secret; rotating it invalidates existing tokens.
+
 ```bash
 java -jar target/data-storage-1.0.0.jar
 ```
 
 The application will start on `http://localhost:8080`.
 
-### Default Admin User
+### Administrator Provisioning
 
-An admin user is created automatically with credentials configured in `application.properties`:
-- Username: `hiipa` (configurable via `hiip.admin.username`)
-- Password: `hiipa` (configurable via `hiip.admin.password`)
-- Email: `admin@example.com` (configurable via `hiip.admin.email`)
+No administrator credentials are supplied by default. Set `HIIP_ADMIN_USERNAME`, `HIIP_ADMIN_PASSWORD`, and `HIIP_ADMIN_EMAIL` for initial provisioning. On subsequent restarts the existing administrator is preserved; credentials may be omitted if an administrator already exists. `HIIP_ADMIN_RESET_ON_STARTUP` defaults to `false`. An explicit reset updates the existing account in place and does not reactivate it.
 
-Default values are used if not specified in configuration.
-
-**Admin Reset on Startup**: By default, the admin user credentials are reset on every application startup to prevent being locked out of the application (`hiip.admin.reset-on-startup=true`). This ensures that even if the admin password is changed or the admin user is deactivated, you can always regain access by restarting the application. Set this to `false` in production if you want to preserve admin user changes across restarts.
+Existing administrators using a previously published default password must be reset before startup. For a single affected administrator, set `HIIP_ADMIN_USERNAME` to that existing account, provide a new strong `HIIP_ADMIN_PASSWORD`, and temporarily set `HIIP_ADMIN_RESET_ON_STARTUP=true`; remove the reset setting after startup. Reconfigure every affected administrator before deployment.
 
 ## API Endpoints
 
@@ -71,8 +77,8 @@ POST /api/v1/auth/login
 Content-Type: application/json
 
 {
-  "username": "hiipa",
-  "password": "hiipa"
+  "username": "your-admin-username",
+  "password": "your-admin-password"
 }
 ```
 
@@ -83,7 +89,7 @@ Response:
   "refreshToken": "eyJhbGciOiJIUzUxMiJ9...",
   "tokenType": "Bearer",
   "expiresIn": 86400,
-  "username": "hiipa"
+  "username": "your-admin-username"
 }
 ```
 
@@ -91,7 +97,7 @@ Example:
 ```bash
 curl -X POST http://localhost:8080/api/v1/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"username":"hiipa","password":"hiipa"}'
+  -d '{"username":"your-admin-username","password":"your-admin-password"}'
 ```
 
 #### Refresh Token
@@ -114,61 +120,7 @@ Authorization: Bearer <your-jwt-token>
 
 #### Password Reset
 
-The API provides a secure password reset workflow using tokens:
-
-##### Request Password Reset
-
-```bash
-POST /api/v1/auth/password-reset/request
-Content-Type: application/json
-
-{
-  "usernameOrEmail": "hiipa"
-}
-```
-
-This will generate a password reset token and send it via email (in development, the token is returned in the response).
-
-Example:
-```bash
-curl -X POST http://localhost:8080/api/v1/auth/password-reset/request \
-  -H "Content-Type: application/json" \
-  -d '{"usernameOrEmail":"hiipa"}'
-```
-
-##### Validate Reset Token
-
-Before showing the password reset form, validate that the token is still valid:
-
-```bash
-GET /api/v1/auth/password-reset/validate?token=your-reset-token
-```
-
-Example:
-```bash
-curl "http://localhost:8080/api/v1/auth/password-reset/validate?token=your-reset-token"
-```
-
-##### Confirm Password Reset
-
-Submit the new password with the reset token:
-
-```bash
-POST /api/v1/auth/password-reset/confirm
-Content-Type: application/json
-
-{
-  "token": "your-reset-token",
-  "newPassword": "NewSecurePassword123!"
-}
-```
-
-Example:
-```bash
-curl -X POST http://localhost:8080/api/v1/auth/password-reset/confirm \
-  -H "Content-Type: application/json" \
-  -d '{"token":"your-reset-token","newPassword":"NewSecurePassword123!"}'
-```
+Password-reset HTTP endpoints are disabled until secure delivery is implemented.
 
 #### Using JWT Token
 
@@ -203,11 +155,7 @@ The application enforces strong password requirements and provides comprehensive
 - **Reset on success**: Failed attempt counter resets on successful login
 
 #### Password Reset
-- **Token-based**: Secure token generation for password resets
-- **Expiration**: Reset tokens expire after 24 hours (configurable)
-- **Email delivery**: Tokens are sent via email (configurable email service)
-- **One-time use**: Tokens are invalidated after successful password reset
-- **Account unlock**: Password reset automatically unlocks locked accounts
+- Disabled until secure delivery is implemented.
 
 ### API Versioning
 
@@ -501,12 +449,7 @@ curl -H "Authorization: Bearer <your-jwt-token>" -X PATCH http://localhost:8080/
 
 ## H2 Console
 
-The H2 database console is available for development and testing:
-
-- URL: `http://localhost:8080/h2-console`
-- JDBC URL: `jdbc:h2:mem:hiipdb`
-- Username: `sa`
-- Password: (leave empty)
+The H2 web console is not included in the application, including production deployments.
 
 ## Configuration
 
@@ -519,17 +462,14 @@ The application can be configured via `application.properties` or environment va
 - `HIIP_DATASOURCE_PASSWORD` - Database password (default: empty)
 - `HIIP_HIBERNATE_DIALECT` - Setting the Hibernate dialect (default: `org.hibernate.dialect.H2Dialect`)
 
-### H2 Console
-- `HIIP_H2_CONSOLE_ENABLED` - Enable/disable H2 console (default: `false` - disabled for security)
-
 ### Admin User
-- `HIIP_ADMIN_USERNAME` - Admin username (default: `hiipa`)
-- `HIIP_ADMIN_PASSWORD` - Admin password (default: `hiipa`)
-- `HIIP_ADMIN_EMAIL` - Admin email (default: `admin@example.com`)
-- `HIIP_ADMIN_RESET_ON_STARTUP` - Reset admin user credentials on every startup (default: `true`)
+- `HIIP_ADMIN_USERNAME` - Admin username, required for initial provisioning or reset
+- `HIIP_ADMIN_PASSWORD` - Strong admin password, required for initial provisioning or reset
+- `HIIP_ADMIN_EMAIL` - Admin email, required for initial provisioning
+- `HIIP_ADMIN_RESET_ON_STARTUP` - Explicitly reset an existing admin password (default: `false`)
 
 ### JWT Configuration
-- `HIIP_JWT_SECRET` - JWT signing secret key (**REQUIRED** - no default for security)
+- `HIIP_JWT_SECRET` - Unique random JWT signing secret (**required**, at least 64 UTF-8 bytes)
 - `HIIP_JWT_EXPIRATION` - JWT token expiration time in milliseconds (default: `86400000` - 24 hours)
 - `HIIP_JWT_REFRESH_EXPIRATION` - Refresh token expiration time in milliseconds (default: `604800000` - 7 days)
 
@@ -537,7 +477,6 @@ The application can be configured via `application.properties` or environment va
 - `HIIP_MAX_FAILED_ATTEMPTS` - Maximum failed login attempts before account lockout (default: `5`)
 - `HIIP_LOCKOUT_DURATION_MINUTES` - Account lockout duration in minutes (default: `30`)
 - `HIIP_PASSWORD_HISTORY_COUNT` - Number of previous passwords to remember (default: `5`)
-- `HIIP_PASSWORD_RESET_TOKEN_EXPIRATION_HOURS` - Password reset token expiration in hours (default: `24`)
 
 ### JWT Secret Generation
 
@@ -569,17 +508,12 @@ spring.datasource.driver-class-name=org.postgresql.Driver
 spring.datasource.username=hiip_user
 spring.datasource.password=secure_password
 
-# Disable H2 Console in production
-spring.h2.console.enabled=false
-
 # Admin User Configuration
-hiip.admin.username=admin
-hiip.admin.password=very-secure-admin-password
-hiip.admin.email=admin@yourdomain.com
+# Supply initial credentials securely through environment variables
 hiip.admin.reset-on-startup=false
 
 # JWT Configuration - Use strong secrets in production
-hiip.jwt.secret=your-very-long-and-secure-jwt-secret-key-here
+# Supply HIIP_JWT_SECRET securely via the environment
 hiip.jwt.expiration=3600000
 hiip.jwt.refresh-expiration=604800000
 
@@ -663,9 +597,10 @@ docker run -d \
   -e SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/hiip \
   -e SPRING_DATASOURCE_USERNAME=hiip_user \
   -e SPRING_DATASOURCE_PASSWORD=secure_password \
-  -e HIIP_JWT_SECRET=your-jwt-secret \
-  -e HIIP_ADMIN_USERNAME=admin \
-  -e HIIP_ADMIN_PASSWORD=admin-password \
+  -e HIIP_JWT_SECRET \
+  -e HIIP_ADMIN_USERNAME \
+  -e HIIP_ADMIN_PASSWORD \
+  -e HIIP_ADMIN_EMAIL \
   -e SPRING_PROFILES_ACTIVE=production \
   hiip:latest
 ```
@@ -710,7 +645,7 @@ User=hiip
 Group=hiip
 WorkingDirectory=/opt/hiip
 ExecStart=/usr/bin/java -jar /opt/hiip/data-storage-1.0.0.jar --spring.config.location=/etc/hiip/application.properties
-Environment=HIIP_JWT_SECRET_FILE=/etc/hiip/jwt.secret
+EnvironmentFile=/etc/hiip/hiip.env
 Restart=always
 RestartSec=10
 
@@ -745,10 +680,8 @@ sudo journalctl -u hiip -f
 ./scripts/generate-jwt-secret.sh
 
 # Set environment variables
-export HIIP_ADMIN_USERNAME=myadmin
-export HIIP_ADMIN_PASSWORD=mysecretpassword
+# Supply HIIP_ADMIN_USERNAME, HIIP_ADMIN_PASSWORD, and HIIP_ADMIN_EMAIL securely
 export HIIP_ADMIN_RESET_ON_STARTUP=false
-export HIIP_H2_CONSOLE_ENABLED=true  # Enable for development
 export HIIP_JWT_SECRET="your-generated-secret-from-script"
 export HIIP_JWT_EXPIRATION=3600000
 
@@ -773,25 +706,25 @@ podman build -t hiip .
 ### Running with Podman/Docker
 
 ```bash
-# Generate JWT secret first
-JWT_SECRET=$(./scripts/generate-jwt-secret.sh | grep "HIIP_JWT_SECRET=" | cut -d'=' -f2)
+# Generate a unique secret and provide it through your secret manager.
+JWT_SECRET="$HIIP_JWT_SECRET"
 
 # Run with minimal configuration
 podman run -p 8080:8080 \
   -e HIIP_JWT_SECRET="$JWT_SECRET" \
+  -e HIIP_ADMIN_USERNAME -e HIIP_ADMIN_PASSWORD -e HIIP_ADMIN_EMAIL \
   hiip
 
 # Run with custom environment variables
 podman run -p 8080:8080 \
-  -e HIIP_ADMIN_USERNAME=myadmin \
-  -e HIIP_ADMIN_PASSWORD=mysecretpassword \
+  -e HIIP_ADMIN_USERNAME -e HIIP_ADMIN_PASSWORD -e HIIP_ADMIN_EMAIL \
   -e HIIP_ADMIN_RESET_ON_STARTUP=false \
-  -e HIIP_H2_CONSOLE_ENABLED=false \
   -e HIIP_JWT_SECRET="$JWT_SECRET" \
   hiip
 
 # Alternative: Auto-generate JWT secret on startup (NOT recommended for production)
 podman run -p 8080:8080 \
+  -e HIIP_ADMIN_USERNAME -e HIIP_ADMIN_PASSWORD -e HIIP_ADMIN_EMAIL \
   -e GENERATE_JWT_SECRET_ON_START=true \
   hiip
 ```

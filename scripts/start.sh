@@ -32,11 +32,10 @@ validate_jwt_secret() {
         exit 1
     fi
     
-    # Check if secret is long enough (at least 64 characters for base64 encoded 512-bit key)
-    if [ ${#HIIP_JWT_SECRET} -lt 64 ]; then
-        echo "⚠️  WARNING: JWT secret might be too short for optimal security"
-        echo "   Current length: ${#HIIP_JWT_SECRET} characters"
-        echo "   Recommended: 64+ characters (512+ bits)"
+    # Match the application's minimum UTF-8 byte length for HS512.
+    if [ "$(printf %s "$HIIP_JWT_SECRET" | wc -c)" -lt 64 ]; then
+        echo "❌ ERROR: HIIP_JWT_SECRET must contain at least 64 UTF-8 bytes"
+        exit 1
     fi
 }
 
@@ -45,7 +44,6 @@ main() {
     echo "Configuration:"
     echo "  JAR_FILE: $JAR_FILE"
     echo "  GENERATE_JWT_SECRET_ON_START: $GENERATE_JWT_SECRET_ON_START"
-    echo "  HIIP_H2_CONSOLE_ENABLED: ${HIIP_H2_CONSOLE_ENABLED:-false}"
     echo ""
 
     # Handle JWT secret
@@ -95,7 +93,6 @@ case "${1:-}" in
         echo "  HIIP_JWT_SECRET                Required JWT signing secret"
         echo "  GENERATE_JWT_SECRET_ON_START   Auto-generate secret on startup (default: false)"
         echo "  JAR_FILE                       Path to JAR file (default: /app/app.jar)"
-        echo "  HIIP_H2_CONSOLE_ENABLED        Enable H2 console (default: false)"
         echo ""
         echo "Examples:"
         echo "  # Normal startup with existing secret"
