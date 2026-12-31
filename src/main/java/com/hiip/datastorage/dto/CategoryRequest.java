@@ -1,6 +1,6 @@
 package com.hiip.datastorage.dto;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Request DTO for creating a category

@@ -814,7 +814,7 @@ The container includes a startup script with several options:
 
 ## Technical Details
 
-- **Framework**: Spring Boot 3.1.5
+- **Framework**: Spring Boot 4.2.1
 - **Database**: H2 (in-memory)
 - **Security**: Spring Security with HTTP Basic Authentication
 - **ORM**: Hibernate/JPA

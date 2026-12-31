@@ -1,6 +1,6 @@
 package com.hiip.datastorage.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import com.hiip.datastorage.entity.Category;
 import com.hiip.datastorage.entity.CategoryShare;
 import com.hiip.datastorage.entity.User;
@@ -11,12 +11,11 @@ import com.jayway.jsonpath.Configuration;
 import com.jayway.jsonpath.DocumentContext;
 import com.jayway.jsonpath.JsonPath;
 import com.jayway.jsonpath.Option;
-import com.jayway.jsonpath.spi.json.JacksonJsonNodeJsonProvider;
-import com.jayway.jsonpath.spi.mapper.JacksonMappingProvider;
-import com.networknt.schema.JsonSchema;
-import com.networknt.schema.JsonSchemaFactory;
-import com.networknt.schema.SpecVersion;
-import com.networknt.schema.ValidationMessage;
+import com.jayway.jsonpath.spi.json.Jackson3JsonNodeJsonProvider;
+import com.jayway.jsonpath.spi.mapper.Jackson3MappingProvider;
+import com.networknt.schema.Schema;
+import com.networknt.schema.SchemaRegistry;
+import com.networknt.schema.SpecificationVersion;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,8 +37,8 @@ public class CategoryService {
 
     private static final Logger logger = LoggerFactory.getLogger(CategoryService.class);
 
-    private static final JsonSchemaFactory SCHEMA_FACTORY =
-            JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012);
+        private static final SchemaRegistry SCHEMA_REGISTRY =
+            SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12);
 
     /**
      * Top-level schema keyword holding the list of quick-search mappings (up to
@@ -56,8 +55,8 @@ public class CategoryService {
     private static final Pattern QUICK_SEARCH_LABEL_PATTERN = Pattern.compile("^[A-Za-z_][A-Za-z0-9_]*$");
 
     private static final Configuration JSON_PATH_CONFIG = Configuration.builder()
-            .jsonProvider(new JacksonJsonNodeJsonProvider())
-            .mappingProvider(new JacksonMappingProvider())
+            .jsonProvider(new Jackson3JsonNodeJsonProvider())
+            .mappingProvider(new Jackson3MappingProvider())
             .options(Option.SUPPRESS_EXCEPTIONS, Option.DEFAULT_PATH_LEAF_TO_NULL)
             .build();
 
@@ -539,7 +538,7 @@ public class CategoryService {
             return;
         }
         try {
-            SCHEMA_FACTORY.getSchema(schema);
+            SCHEMA_REGISTRY.getSchema(schema).initializeValidators();
         } catch (Exception e) {
             throw new IllegalArgumentException("Invalid JSON schema: " + e.getMessage());
         }
@@ -557,11 +556,11 @@ public class CategoryService {
             return;
         }
 
-        JsonSchema schema = SCHEMA_FACTORY.getSchema(category.getJsonSchema());
-        Set<ValidationMessage> errors = schema.validate(content);
+        Schema schema = SCHEMA_REGISTRY.getSchema(category.getJsonSchema());
+        List<com.networknt.schema.Error> errors = schema.validate(content);
         if (!errors.isEmpty()) {
             String messages = errors.stream()
-                    .map(ValidationMessage::getMessage)
+                    .map(com.networknt.schema.Error::getMessage)
                     .collect(Collectors.joining("; "));
             throw new IllegalArgumentException("Content does not match the schema defined for category '" +
                     category.getPath() + "': " + messages);

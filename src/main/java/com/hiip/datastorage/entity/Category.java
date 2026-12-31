@@ -1,6 +1,6 @@
 package com.hiip.datastorage.entity;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
