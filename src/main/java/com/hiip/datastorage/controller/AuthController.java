@@ -93,8 +93,10 @@ public class AuthController {
         description = "Logout the current user and revoke the JWT token"
     )
     @ApiResponse(responseCode = "200", description = "Logout successful")
-    public ResponseEntity<?> logoutUser(HttpServletRequest request) {
-        Map<String, Object> result = authFacadeService.logoutUser(request);
+    public ResponseEntity<?> logoutUser(HttpServletRequest request,
+                                        @RequestBody(required = false) RefreshTokenRequest refreshTokenRequest) {
+        Map<String, Object> result = authFacadeService.logoutUser(request,
+                refreshTokenRequest == null ? null : refreshTokenRequest.getRefreshToken());
         return ResponseEntity.ok(result.get("message"));
     }
 

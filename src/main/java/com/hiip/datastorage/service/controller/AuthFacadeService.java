@@ -19,11 +19,13 @@ import org.springframework.stereotype.Service;
 import com.hiip.datastorage.dto.JwtResponse;
 import com.hiip.datastorage.dto.UserRequest;
 import com.hiip.datastorage.entity.User;
+import com.hiip.datastorage.repository.UserRepository;
 import com.hiip.datastorage.security.JwtUtil;
 import com.hiip.datastorage.service.EmailService;
 import com.hiip.datastorage.service.authentication.AccountLockoutService;
 import com.hiip.datastorage.service.authentication.CustomUserDetailsService;
 import com.hiip.datastorage.service.authentication.PasswordResetService;
+import com.hiip.datastorage.service.authentication.RefreshTokenService;
 import com.hiip.datastorage.service.authentication.TokenRevocationService;
 import com.hiip.datastorage.service.authentication.UserService;
 
@@ -61,6 +63,12 @@ public class AuthFacadeService {
     @Autowired
     private TokenRevocationService tokenRevocationService;
 
+    @Autowired
+    private RefreshTokenService refreshTokenService;
+
+    @Autowired
+    private UserRepository userRepository;
+
     @Value("${hiip.jwt.expiration}")
     private Long jwtExpiration;
 
@@ -96,6 +104,7 @@ public class AuthFacadeService {
             final UserDetails userDetails = userDetailsService.loadUserByUsername(username);
             final String accessToken = jwtUtil.generateToken(userDetails);
             final String refreshToken = jwtUtil.generateRefreshToken(userDetails);
+            refreshTokenService.register(refreshToken, userDetails.getUsername());
 
             JwtResponse jwtResponse = new JwtResponse(
                     accessToken,
@@ -150,14 +159,29 @@ public class AuthFacadeService {
         try {
             String username = jwtUtil.extractUsername(refreshToken);
             UserDetails userDetails = userDetailsService.loadUserByUsername(username);
-            
+            User user = userRepository.findByUsername(username).orElse(null);
+            if (user == null || !Boolean.TRUE.equals(user.getIsActive())) {
+                throw new IllegalArgumentException("User is inactive");
+            }
+            if (user.getPasswordChangedAt() != null) {
+                java.time.LocalDateTime issuedAt = jwtUtil.extractIssuedAt(refreshToken)
+                        .toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDateTime();
+                if (issuedAt.isBefore(user.getPasswordChangedAt().minusSeconds(1))) {
+                    throw new IllegalArgumentException("Refresh token predates password change");
+                }
+            }
+            if (!refreshTokenService.rotate(refreshToken, username)) {
+                throw new IllegalArgumentException("Refresh token is revoked or unknown");
+            }
+
             String newAccessToken = jwtUtil.generateToken(userDetails);
             String newRefreshToken = jwtUtil.generateRefreshToken(userDetails);
+            refreshTokenService.register(newRefreshToken, username);
 
             JwtResponse jwtResponse = new JwtResponse(
                     newAccessToken,
                     newRefreshToken,
-                    jwtExpiration / 1000, // Convert to seconds
+                    jwtExpiration / 1000,
                     userDetails.getUsername()
             );
             
@@ -291,7 +315,7 @@ public class AuthFacadeService {
      * @param request the HTTP request containing the JWT token in the Authorization header
      * @return map containing the result of the operation
      */
-    public Map<String, Object> logoutUser(HttpServletRequest request) {
+    public Map<String, Object> logoutUser(HttpServletRequest request, String refreshToken) {
         Map<String, Object> result = new HashMap<>();
         
         try {
@@ -311,10 +335,13 @@ public class AuthFacadeService {
                 // Add token to blacklist
                 tokenRevocationService.revokeToken(jwtToken, username, expirationDate);
                 
-                logger.info("Token revoked successfully for user: {}", username);
+                // Revoke all refresh tokens for the user
+                refreshTokenService.revokeAllForUser(username);
+                
+                logger.info("Token and all refresh tokens revoked successfully for user: {}", username);
                 
                 result.put("status", "SUCCESS");
-                result.put("message", "User logged out successfully. Token has been revoked.");
+                result.put("message", "User logged out successfully. Token and all refresh tokens have been revoked.");
                 result.put("httpStatus", 200);
             } else {
                 logger.warn("Logout failed - No valid Authorization header");

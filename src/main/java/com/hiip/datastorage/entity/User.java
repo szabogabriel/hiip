@@ -36,6 +36,9 @@ public class User {
     @Column(name = "last_failed_login")
     private LocalDateTime lastFailedLogin;
 
+    @Column(name = "password_changed_at")
+    private LocalDateTime passwordChangedAt;
+
     public User() {
     }
 
@@ -48,6 +51,7 @@ public class User {
         this.password = password;
         this.email = email;
         this.isAdmin = isAdmin;
+        this.passwordChangedAt = LocalDateTime.now();
     }
 
     public Long getId() {
@@ -72,6 +76,7 @@ public class User {
 
     public void setPassword(String password) {
         this.password = password;
+        this.passwordChangedAt = LocalDateTime.now();
     }
 
     public String getEmail() {
@@ -120,6 +125,14 @@ public class User {
 
     public void setLastFailedLogin(LocalDateTime lastFailedLogin) {
         this.lastFailedLogin = lastFailedLogin;
+    }
+
+    public LocalDateTime getPasswordChangedAt() {
+        return passwordChangedAt;
+    }
+
+    public void setPasswordChangedAt(LocalDateTime passwordChangedAt) {
+        this.passwordChangedAt = passwordChangedAt;
     }
 
     /**

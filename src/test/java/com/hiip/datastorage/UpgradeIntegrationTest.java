@@ -79,6 +79,15 @@ class UpgradeIntegrationTest {
         assertThat(login.statusCode()).isEqualTo(200);
         String token = mapper.readTree(login.body()).path("accessToken").asText();
         assertThat(token).isNotBlank();
+        String refresh = mapper.readTree(login.body()).path("refreshToken").asText();
+        assertThat(refresh).isNotBlank();
+        HttpResponse<String> rotated = request("POST", "/api/v1/auth/refresh",
+                "{\"refreshToken\":\"" + refresh + "\"}", null);
+        assertThat(rotated.statusCode()).isEqualTo(200);
+        String rotatedRefresh = mapper.readTree(rotated.body()).path("refreshToken").asText();
+        assertThat(rotatedRefresh).isNotBlank();
+        assertThat(request("POST", "/api/v1/auth/refresh",
+                "{\"refreshToken\":\"" + refresh + "\"}", null).statusCode()).isEqualTo(401);
         assertThat(request("GET", "/api/v1/users", null, token).statusCode()).isEqualTo(200);
 
         users.save(new User("upgrade-test-user", passwords.encode("upgrade-test-password"),
@@ -123,5 +132,12 @@ class UpgradeIntegrationTest {
             null, token);
         assertThat(search.statusCode()).isEqualTo(200);
         assertThat(mapper.readTree(search.body()).size()).isEqualTo(1);
+
+        String userRefresh = mapper.readTree(userLogin.body()).path("refreshToken").asText();
+        assertThat(request("POST", "/api/v1/auth/logout",
+                "{\"refreshToken\":\"" + userRefresh + "\"}", userToken).statusCode()).isEqualTo(200);
+        assertThat(request("POST", "/api/v1/auth/refresh",
+                "{\"refreshToken\":\"" + userRefresh + "\"}", null).statusCode()).isEqualTo(401);
+        assertThat(request("GET", "/api/v1/data", null, userToken).statusCode()).isEqualTo(401);
     }
 }

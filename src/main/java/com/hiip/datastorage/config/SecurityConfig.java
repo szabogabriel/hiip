@@ -1,11 +1,13 @@
 package com.hiip.datastorage.config;
 
+import com.hiip.datastorage.security.AuthenticationRateLimitFilter;
 import com.hiip.datastorage.security.JwtAuthenticationEntryPoint;
 import com.hiip.datastorage.security.JwtAuthenticationFilter;
 import com.hiip.datastorage.security.UserRole;
 import com.hiip.datastorage.service.authentication.CustomUserDetailsService;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -37,6 +39,15 @@ public class SecurityConfig {
     @Autowired
     private CorsConfigurationSource corsConfigurationSource;
 
+    @Value("${app.rate-limit.enabled:false}")
+    private boolean rateLimitEnabled;
+
+    @Value("${hiip.security.auth-rate-limit-attempts:10}")
+    private int authRateLimitAttempts;
+
+    @Value("${hiip.security.auth-rate-limit-window-ms:60000}")
+    private long authRateLimitWindowMs;
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
@@ -65,7 +76,11 @@ public class SecurityConfig {
             .headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()))
             .userDetailsService(customUserDetailsService);
 
-        // Add JWT filter before UsernamePasswordAuthenticationFilter
+        // Add rate limit filter before JWT processing
+        if (rateLimitEnabled) {
+            http.addFilterBefore(new AuthenticationRateLimitFilter(authRateLimitAttempts, authRateLimitWindowMs),
+                    UsernamePasswordAuthenticationFilter.class);
+        }
         http.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

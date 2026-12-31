@@ -14,6 +14,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.hiip.datastorage.service.authentication.CustomUserDetailsService;
 import com.hiip.datastorage.service.authentication.TokenRevocationService;
+import com.hiip.datastorage.repository.UserRepository;
 
 import java.io.IOException;
 
@@ -28,6 +29,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     @Autowired
     private TokenRevocationService tokenRevocationService;
+
+    @Autowired
+    private UserRepository userRepository;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, 
@@ -79,6 +83,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 // that the current user is authenticated. So it passes the
                 // Spring Security Configurations successfully.
                 SecurityContextHolder.getContext().setAuthentication(usernamePasswordAuthenticationToken);
+            }
+        }
+        var user = userRepository.findByUsername(username).orElse(null);
+        if (user == null || !Boolean.TRUE.equals(user.getIsActive())) {
+            chain.doFilter(request, response);
+            return;
+        }
+        if (user.getPasswordChangedAt() != null) {
+            java.time.LocalDateTime issuedAt = jwtUtil.extractIssuedAt(jwtToken)
+                    .toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDateTime();
+            if (issuedAt.isBefore(user.getPasswordChangedAt().minusSeconds(1))) {
+                chain.doFilter(request, response);
+                return;
             }
         }
         chain.doFilter(request, response);

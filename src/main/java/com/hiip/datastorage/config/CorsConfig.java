@@ -33,18 +33,22 @@ public class CorsConfig {
         CorsConfiguration configuration = new CorsConfiguration();
         
         // Parse allowed origins from comma-separated string
-        List<String> origins = Arrays.asList(allowedOrigins.split(","));
-        configuration.setAllowedOriginPatterns(origins);
+        List<String> origins = Arrays.stream(allowedOrigins.split(","))
+                .map(String::trim)
+                .filter(origin -> !origin.isBlank() && !origin.equals("*"))
+                .toList();
+        configuration.setAllowedOrigins(origins);
         
         // Parse allowed methods from comma-separated string
         List<String> methods = Arrays.asList(allowedMethods.split(","));
         configuration.setAllowedMethods(methods);
         
         // Parse allowed headers from comma-separated string
-        if ("*".equals(allowedHeaders)) {
-            configuration.addAllowedHeader("*");
+        if ("*".equals(allowedHeaders.trim())) {
+            configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept"));
         } else {
-            List<String> headers = Arrays.asList(allowedHeaders.split(","));
+            List<String> headers = Arrays.stream(allowedHeaders.split(","))
+                    .map(String::trim).filter(header -> !header.isBlank()).toList();
             configuration.setAllowedHeaders(headers);
         }
         
