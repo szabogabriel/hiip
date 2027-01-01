@@ -62,6 +62,8 @@ No administrator credentials are supplied by default. Set `HIIP_ADMIN_USERNAME`,
 
 Existing administrators using a previously published default password must be reset before startup. For a single affected administrator, set `HIIP_ADMIN_USERNAME` to that existing account, provide a new strong `HIIP_ADMIN_PASSWORD`, and temporarily set `HIIP_ADMIN_RESET_ON_STARTUP=true`; remove the reset setting after startup. Reconfigure every affected administrator before deployment.
 
+To create additional accounts while hiip is running, use `./scripts/manage.sh create-user`. The script prompts for an administrator login and the new account details; new accounts are regular users by default. Add `--admin` only when administrator privileges are intended. New account passwords must be at least 8 characters and include an uppercase letter, lowercase letter, digit, and special character; common passwords and passwords with repeated or sequential characters are rejected. For a non-local server, provide its HTTPS URL with `--base-url` (or `HIIP_BASE_URL`). `curl` and Python 3 are required.
+
 ## API Endpoints
 
 All endpoints require JWT authentication (except authentication endpoints). 
